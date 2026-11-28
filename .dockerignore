@@ -1,0 +1,20 @@
+# Only the offline test/demo inputs may enter the Docker build context.
+**
+!Dockerfile
+!requirements.txt
+!requirements.lock
+!conftest.py
+!src/
+!src/__init__.py
+!src/calibration.py
+!src/judge.py
+!src/rubric_schema.py
+!tests/
+!tests/test_pipeline.py
+!tests/test_release_safety.py
+!tests/test_sdk_offline.py
+!data/
+!data/golden_dataset.jsonl
+!data/sample_eval_logs.jsonl
+!reports/
+!reports/latest_benchmark.md

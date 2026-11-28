@@ -1,0 +1,31 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+
+# Virtual environments
+.env
+.env.*
+!.env.example
+.venv
+venv/
+ENV/
+
+# Tooling / IDE
+.pytest_cache/
+.mypy_cache/
+.idea/
+.vscode/
+
+# Local reports from live runs
+reports/live_judge_results.jsonl
+responses.jsonl
+your_responses.jsonl
+
+# OS
+.DS_Store
