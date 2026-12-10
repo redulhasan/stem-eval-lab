@@ -1,16 +1,14 @@
 # STEM Eval Lab
 
-A reproducible, offline-first evaluation-engineering prototype for structured LLM-as-a-judge verdicts in mathematics, physics and English-Bengali scientific reasoning.
+An offline-first evaluation-engineering prototype for structured LLM-as-a-judge verdicts, with English-Bengali scientific reasoning evaluated alongside mathematics and physics.
 
-**Scope:** engineering demonstration, not a validated benchmark, leaderboard, or production deployment gate. The included 24 cases and simulated verdicts were newly AI-authored for this release candidate. No model calls, human ratings, or latency measurements are implied by the fixture.
+Engineering demonstration using a synthetic 24-case fixture; not a validated benchmark. Metrics below are by construction, not measured model performance.
 
-## What it demonstrates
+## Why it matters
 
-- Strict structured verdict validation with Pydantic.
-- Paired reference/judge score agreement (quadratic weighted Cohen's kappa), precision, recall, F1, and subgroup detection coverage.
-- Fail-closed handling of undefined agreement, zero reference positives, and missed detection in the overall regression gate.
-- Optional OpenAI-compatible judge runner with complete input validation, bounded retries and sanitized errors.
-- Offline CLI, regression tests, hash-checked dependency lock, and non-root Docker configuration.
+Judging free-text science answers with a language model only produces a usable signal if the verdict is structured, the agreement with a reference is measured, and the reporting fails closed when the agreement is undefined or a detection is missed. Bilingual scientific reasoning is the part usually left out: an English prompt, a Bengali answer, a translated explanation, and an error that only a bilingual reader would catch. This prototype exercises that path with eight cases per domain and reports English-Bengali error detection separately from the aggregate.
+
+## How it works
 
 ```mermaid
 flowchart LR
@@ -21,9 +19,32 @@ flowchart LR
   E --> F[Fixture regression checks]
 ```
 
+- Strict structured verdict validation with Pydantic.
+- Paired reference/judge score agreement (quadratic weighted Cohen's kappa), precision, recall, F1, and subgroup detection coverage, including the English-Bengali subgroup.
+- Fail-closed handling of undefined agreement, zero reference positives, and missed detection in the overall regression gate.
+- Optional OpenAI-compatible judge runner with complete input validation, bounded retries and sanitized errors.
+- Offline CLI, regression tests, hash-checked dependency lock, and non-root Docker configuration.
+## Results
+
+The fixture holds eight examples in each of three domains (mathematics, physics, English-Bengali), with six deliberately erroneous responses and simulated judge labels that include one missed detection and one false positive. It exercises the reporting pipeline, not a judge model (source: data/PROVENANCE.md, reports/latest_benchmark.md).
+
+| Fixture calculation (synthetic) | Result |
+| --- | --- |
+| Records | 24 |
+| Weighted kappa | 0.926 |
+| Exact score agreement | 75.0% |
+| True positives / false positives / false negatives / true negatives | 5 / 1 / 1 / 17 |
+| Precision / recall / F1 | 0.833 / 0.833 / 0.833 |
+| English-Bengali error detection | 1/2 |
+| Recorded latency | Not evaluable |
+
+The sample deliberately exposes a bilingual missed detection even when its aggregate regression gate passes. The gate is a legacy engineering smoke check (kappa >= 0.70, flag rate <= 25%, nonzero reference positives and at least one true positive), not a statistical or production acceptance threshold; its flag-rate ceiling depends on fixture composition.
+
+See the generated fixture report and provenance record.
+
 ## Quickstart
 
-Python 3.11 is the target runtime. Clone or extract this repository and enter its root directory. Use a fresh virtual environment (activate it for your OS before installation).
+Python 3.11 is the target runtime. Use a fresh virtual environment.
 
 ```bash
 python -m venv .venv
@@ -35,32 +56,14 @@ python -m src.judge --demo
 python -m src.calibration --check-gate
 ```
 
-No API credentials are needed for these commands. Package installation requires access to the package index. The exact locked environment and Docker build must be validated on the release tree before publishing.
+No API credentials are needed for these commands; package installation needs access to the package index.
 
 ```bash
 docker build -t stem-eval-lab .
 docker run --rm --network none stem-eval-lab
 ```
 
-## Synthetic demonstration
-
-The fixture contains eight examples in each of three domains, with six deliberately erroneous responses and simulated judge labels that include a missed detection and a false positive. It exercises the reporting pipeline, not an actual judge model.
-
-| Fixture calculation | Result |
-|---|---:|
-| Records | 24 |
-| Weighted kappa | 0.926 |
-| Exact score agreement | 75.0% |
-| True positives / false positives / false negatives / true negatives | 5 / 1 / 1 / 17 |
-| Precision / recall / F1 | 0.833 / 0.833 / 0.833 |
-| English-Bengali error detection | 1/2 |
-| Recorded latency | Not evaluable |
-
-See the [generated fixture report](reports/latest_benchmark.md) and [provenance record](data/PROVENANCE.md). These values are by construction; they must never be quoted as measured model performance. The sample intentionally exposes a bilingual missed detection even when its aggregate regression gate passes. The gate is a legacy engineering smoke check (kappa >= 0.70, flag rate <= 25%, nonzero reference positives and at least one true positive), not a statistical or production acceptance threshold. The flag-rate ceiling depends on fixture composition and is inappropriate as a universal model-quality criterion.
-
-## Optional live evaluation
-
-This command sends the supplied prompts, reference answers and candidate responses to the configured provider and may incur costs. Obtain permission to share inputs, review provider privacy and pricing, and never use sensitive data. No live calls are part of the bundled demo.
+Optional live evaluation sends the supplied prompts, reference answers and candidate responses to the configured provider and may incur costs. No live calls are part of the bundled demo.
 
 ```bash
 cp .env.example .env
@@ -68,20 +71,19 @@ cp .env.example .env
 python -m src.judge --dataset data/golden_dataset.jsonl --responses your_responses.jsonl
 ```
 
-Response JSONL requires `id` and `model_response`. Every row is checked before a provider client is created; invalid, duplicate, unknown and empty inputs are rejected. A nonempty subset of dataset IDs is allowed. Live verdicts are written to the git-ignored `reports/live_judge_results.jsonl`. To compute paired metrics, join independently obtained reference scores and flags to the live outputs, including `category`. `reference_score` and `reference_hallucination` are deliberately named without implying a human annotator. The SDK's automatic retries are disabled; the explicit retry loop limits attempts. Provider bodies and validation inputs are excluded from terminal errors. Prompt injection and actual provider behavior remain unvalidated.
+Response JSONL requires id and model_response; invalid, duplicate, unknown and empty inputs are rejected, and a nonempty subset of dataset IDs is allowed. Live verdicts are written to the git-ignored reports/live_judge_results.jsonl. To compute paired metrics, join reference scores and flags to the live outputs, including category. reference_score and reference_hallucination are named without implying a human annotator. The SDK's automatic retries are disabled; the explicit retry loop limits attempts. Provider bodies and validation inputs are excluded from terminal errors.
 
-## Limitations and next research milestone
+Layout:
 
-This is a small authored test fixture, not representative sampling. The synthetic scores and flags were specified in advance to exercise code paths; no inter-rater study, human audit, live comparison, or measured latency is provided. The next research milestone is a separately licensed, independently annotated frozen evaluation set with adequate bilingual positive cases, evaluated across models under an explicit cost budget. A passing fixture gate does not certify a judge, a subgroup, or any deployment.
+- data/: authored prompts, answers, synthetic paired labels and provenance.
+- src/: rubric schema, optional judge runner and metric CLI.
+- tests/: data checks, regression tests and real-SDK mock-transport tests.
+- reports/: deterministic fixture calculation.
+- .github/workflows/: offline CI configuration for the Python 3.11 target.
+## Limitations
+- The fixture is 24 AI-authored cases with scores and flags specified in advance to exercise code paths; it is not representative sampling, and there is no inter-rater study, human audit or live comparison behind it.
+- The bilingual subgroup has two reference positives, so English-Bengali detection is reported as 1/2 and cannot separate a judge's translation errors from its reasoning errors.
+- No model call or latency is recorded (latency is "not evaluable", 0 records), so nothing here measures throughput, cost or provider behaviour; prompt injection and actual provider behaviour remain unvalidated.
+## License
 
-## Layout
-
-- `data/`: newly authored prompts, answers, synthetic paired labels and provenance.
-- `src/`: rubric schema, optional judge runner and metric CLI.
-- `tests/`: data checks, regression tests and real-SDK mock-transport tests.
-- `reports/`: deterministic fixture calculation.
-- `.github/workflows/`: offline CI configuration for the Python 3.11 target.
-
-## License and lineage
-
-MIT (see [LICENSE](LICENSE)). The implementation adapts the owner's prior MIT-licensed prototype; this separate release includes no historical Git objects, historical dataset or derived historical report. The new fixture is original AI-assisted test material contributed for this project under the same MIT terms. No third-party dataset was imported. See the provenance record for the authorship and review limitations.
+MIT (see LICENSE). The implementation adapts an earlier MIT-licensed prototype, with its notice retained. The fixture is original AI-authored test material contributed under the same MIT terms; no third-party benchmark, textbook passage or historical dataset was imported. See the provenance record for authorship and review limitations.
